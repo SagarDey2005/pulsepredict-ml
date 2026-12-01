@@ -1,0 +1,235 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>PulsePredict — Explainable Customer Churn ML Platform</title>
+  <link rel="stylesheet" href="/static/styles.css" />
+</head>
+<body>
+  <header class="topbar">
+    <div class="topbar-inner">
+      <div class="brand">
+        <span class="brand-dot"></span>
+        <div>
+          <h1>PulsePredict</h1>
+          <p class="subtitle">Full-Stack Python + From-Scratch NumPy ML &amp; FastAPI</p>
+        </div>
+      </div>
+      <div class="status-pill" id="api-status">
+        <span class="pulse"></span>
+        <span>Connecting to API...</span>
+      </div>
+    </div>
+  </header>
+
+  <main class="container">
+    <nav class="tabs" role="tablist">
+      <button class="tab active" data-tab="predictor" role="tab">Single Predictor</button>
+      <button class="tab" data-tab="lab" role="tab">Model Lab &amp; Retrain</button>
+      <button class="tab" data-tab="batch" role="tab">Batch Scoring</button>
+    </nav>
+
+    <!-- TAB 1: SINGLE PREDICTOR -->
+    <section id="tab-predictor" class="tab-panel active">
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Customer Profile</h2>
+            <div class="preset-group">
+              <button type="button" class="btn-chip" data-preset="risk">At-Risk</button>
+              <button type="button" class="btn-chip" data-preset="onboarding">New User</button>
+              <button type="button" class="btn-chip" data-preset="loyal">Loyal</button>
+            </div>
+          </div>
+
+          <form id="predict-form" class="form-grid">
+            <div class="field">
+              <label for="customer_id">Customer ID</label>
+              <input id="customer_id" name="customer_id" type="text" value="CUST-2048" />
+            </div>
+
+            <div class="field">
+              <label for="contract_type">Contract Type</label>
+              <select id="contract_type" name="contract_type">
+                <option value="month-to-month">Month-to-Month</option>
+                <option value="one-year">One-Year</option>
+                <option value="two-year">Two-Year</option>
+              </select>
+            </div>
+
+            <div class="field">
+              <label for="tenure_months">Tenure (Months): <strong id="val-tenure">8</strong></label>
+              <input id="tenure_months" name="tenure_months" type="range" min="1" max="72" value="8" />
+            </div>
+
+            <div class="field">
+              <label for="monthly_charges">Monthly Charges ($): <strong id="val-charges">88</strong></label>
+              <input id="monthly_charges" name="monthly_charges" type="range" min="19" max="150" step="1" value="88" />
+            </div>
+
+            <div class="field">
+              <label for="support_tickets">Support Tickets (90d): <strong id="val-tickets">4</strong></label>
+              <input id="support_tickets" name="support_tickets" type="range" min="0" max="12" value="4" />
+            </div>
+
+            <div class="field">
+              <label for="weekly_usage_hours">Weekly Usage (hrs): <strong id="val-usage">4.5</strong></label>
+              <input id="weekly_usage_hours" name="weekly_usage_hours" type="range" min="0.5" max="45" step="0.5" value="4.5" />
+            </div>
+
+            <div class="field">
+              <label for="late_payments">Late Payments (12m): <strong id="val-late">2</strong></label>
+              <input id="late_payments" name="late_payments" type="range" min="0" max="8" value="2" />
+            </div>
+
+            <div class="field">
+              <label for="has_autopay">AutoPay Enrolled</label>
+              <select id="has_autopay" name="has_autopay">
+                <option value="0">No (Manual Billing)</option>
+                <option value="1">Yes (AutoPay Active)</option>
+              </select>
+            </div>
+
+            <div class="form-actions">
+              <button type="submit" class="btn-primary">Run ML Prediction</button>
+            </div>
+          </form>
+        </div>
+
+        <div class="card result-card">
+          <div class="card-header">
+            <h2>Prediction &amp; Explainability</h2>
+            <span id="risk-badge" class="badge badge-neutral">Ready</span>
+          </div>
+
+          <div class="gauge-wrap">
+            <svg viewBox="0 0 220 125" class="gauge-svg" aria-label="Churn Risk Gauge">
+              <path d="M 20 110 A 90 90 0 0 1 200 110" class="gauge-bg" />
+              <path id="gauge-arc" d="M 20 110 A 90 90 0 0 1 200 110" class="gauge-fill" stroke-dasharray="283" stroke-dashoffset="283" />
+              <text id="gauge-pct" x="110" y="92" text-anchor="middle" class="gauge-value">--%</text>
+              <text x="110" y="112" text-anchor="middle" class="gauge-label">Churn Probability</text>
+            </svg>
+          </div>
+
+          <div class="section-block">
+            <h3>Top Feature Drivers (Log-Odds Contribution)</h3>
+            <div id="drivers-list" class="drivers-list"></div>
+          </div>
+
+          <div class="section-block">
+            <h3>Recommended Retention Actions</h3>
+            <ul id="tips-list" class="tips-list"></ul>
+          </div>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 2: MODEL LAB & RETRAIN -->
+    <section id="tab-lab" class="tab-panel">
+      <div class="kpi-row" id="metrics-kpis">
+        <div class="kpi"><span class="kpi-label">Accuracy</span><strong id="m-acc">--</strong></div>
+        <div class="kpi"><span class="kpi-label">Precision</span><strong id="m-prec">--</strong></div>
+        <div class="kpi"><span class="kpi-label">Recall</span><strong id="m-rec">--</strong></div>
+        <div class="kpi"><span class="kpi-label">F1 Score</span><strong id="m-f1">--</strong></div>
+        <div class="kpi"><span class="kpi-label">ROC-AUC</span><strong id="m-auc">--</strong></div>
+      </div>
+
+      <div class="grid-2">
+        <div class="card">
+          <div class="card-header">
+            <h2>Training Loss Curve (BCE + L2)</h2>
+            <span class="meta-text" id="dataset-meta">--</span>
+          </div>
+          <canvas id="loss-canvas" width="520" height="230"></canvas>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Confusion Matrix (Test Set)</h2>
+            <span class="meta-text">Threshold = 0.50</span>
+          </div>
+          <div class="cm-grid">
+            <div class="cm-cell cm-head"></div>
+            <div class="cm-cell cm-head">Pred: Stay</div>
+            <div class="cm-cell cm-head">Pred: Churn</div>
+            <div class="cm-cell cm-head">Actual: Stay</div>
+            <div class="cm-cell cm-good"><span id="cm-tn">0</span><small>True Neg</small></div>
+            <div class="cm-cell cm-warn"><span id="cm-fp">0</span><small>False Pos</small></div>
+            <div class="cm-cell cm-head">Actual: Churn</div>
+            <div class="cm-cell cm-warn"><span id="cm-fn">0</span><small>False Neg</small></div>
+            <div class="cm-cell cm-good"><span id="cm-tp">0</span><small>True Pos</small></div>
+          </div>
+        </div>
+      </div>
+
+      <div class="grid-2" style="margin-top: 1.25rem;">
+        <div class="card">
+          <div class="card-header">
+            <h2>Global Standardized Feature Weights</h2>
+          </div>
+          <div id="global-weights" class="drivers-list"></div>
+        </div>
+
+        <div class="card">
+          <div class="card-header">
+            <h2>Live Hyperparameter Retraining</h2>
+          </div>
+          <p class="muted">Adjust gradient descent parameters and retrain the Python ML engine live on the server.</p>
+          <form id="retrain-form" class="form-grid">
+            <div class="field">
+              <label for="lr">Learning Rate</label>
+              <input id="lr" type="number" step="0.01" min="0.005" max="2.0" value="0.15" />
+            </div>
+            <div class="field">
+              <label for="epochs">Epochs</label>
+              <input id="epochs" type="number" step="50" min="50" max="2000" value="400" />
+            </div>
+            <div class="field">
+              <label for="l2">L2 Regularization (λ)</label>
+              <input id="l2" type="number" step="0.005" min="0" max="1.0" value="0.01" />
+            </div>
+            <div class="form-actions">
+              <button type="submit" class="btn-primary" id="retrain-btn">Retrain Model Now</button>
+              <span id="retrain-msg" class="meta-text"></span>
+            </div>
+          </form>
+        </div>
+      </div>
+    </section>
+
+    <!-- TAB 3: BATCH SCORING -->
+    <section id="tab-batch" class="tab-panel">
+      <div class="card">
+        <div class="card-header">
+          <h2>Batch Customer Scoring (JSON / CSV Rows)</h2>
+          <div class="preset-group">
+            <button type="button" class="btn-chip" id="load-sample-batch">Load Sample Cohort</button>
+            <button type="button" class="btn-primary" id="run-batch-btn">Score Cohort</button>
+          </div>
+        </div>
+        <p class="muted">Format: <code>customer_id,tenure_months,monthly_charges,support_tickets,weekly_usage_hours,late_payments,contract_type,has_autopay</code></p>
+        <textarea id="batch-input" rows="6" spellcheck="false"></textarea>
+
+        <div id="batch-summary" class="kpi-row" style="margin-top: 1rem; display: none;"></div>
+        <div class="table-wrap">
+          <table id="batch-table" style="display: none;">
+            <thead>
+              <tr>
+                <th>Customer ID</th>
+                <th>Churn Prob</th>
+                <th>Risk Tier</th>
+                <th>Primary Driver</th>
+                <th>Recommended Action</th>
+              </tr>
+            </thead>
+            <tbody></tbody>
+          </table>
+        </div>
+      </div>
+    </section>
+  </main>
+
+  <script src="/static/app.js"></script>
+</body>
+</html>
